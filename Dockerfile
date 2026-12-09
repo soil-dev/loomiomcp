@@ -13,7 +13,7 @@
 # `docker buildx imagetools inspect node:22-slim` (the "Digest:" line).
 # Resolved 2026-10-25: node 22.23.4 on Debian slim.
 
-FROM node:24-slim@sha256:01d566e8d94d8c619591d78652babfccd3c6992a3dffa9ed5ab39e11cf6c70e9 AS builder
+FROM node:26-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS builder
 WORKDIR /app
 
 COPY package.json package-lock.json ./
@@ -31,7 +31,7 @@ RUN npm run build
 
 # ─────────────────────────────────────────────────────────────────────────────
 
-FROM node:24-slim@sha256:01d566e8d94d8c619591d78652babfccd3c6992a3dffa9ed5ab39e11cf6c70e9
+FROM node:26-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389
 WORKDIR /app
 
 # Provenance a registry or an auditor can read off the image. The
