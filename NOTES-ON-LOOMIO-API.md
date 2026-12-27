@@ -1390,7 +1390,27 @@ same rule), and `GET /v1/boot/version`. Everything here is handled in
 | 3.19.0 | f3b8ffac8 | User API `POST …/memberships`: `remove_absent` is cast with `ActiveModel::Type::Boolean` (was `.to_i == 1`). | The connector's integer `1` still means true; a JSON `true` no longer 500s. |
 | 3.22.1 / 3.22.2 | GHSA-9xrq-j8jr-58h6 and follow-up | v1 only: email-discovery oracles closed in reader / voter / membership / announcement search; `User.search` no longer matches emails. | None: the connector calls none of those v1 routes. |
 
-## Verified live (2026-09-20 on Loomio 3.8.1; reads re-verified 2026-10-02 on 3.9.0; reads, writes and the Markdown guard on 3.13.1 on 2026-10-24/25; reads, writes and the Markdown guard on 3.15.0 on 2026-11-06)
+## Verified live (2026-09-20 on Loomio 3.8.1; reads re-verified 2026-10-02 on 3.9.0; reads, writes and the Markdown guard on 3.13.1 on 2026-10-24/25; reads, writes and the Markdown guard on 3.15.0 on 2026-11-06; reads, writes, poll opening and the Markdown guard on 3.22.1 on 2026-12-27)
+
+**2026-12-27, Loomio 3.22.1 (tag v3.22.1), connector 0.0.20, sandbox
+group.** Reads: every read tool once (27 calls, 0 errors). Writes: the
+round-trip below (create / update / delete of a discussion, comment,
+reply and proposal) passed over `/user0`, `update_discussion` with
+`polls_one_at_a_time` / `attachments_admin_only` included. New in this
+run: `create_poll` with `closing_at` answers `opened: true` with
+`opened_at` set (the connector sent `open_now: true`); without
+`closing_at` it stays a draft with the warning; `update_poll` with
+`closing_at` + `opening_at` (a few seconds in the past) opens that
+draft; `create_poll` with a future `opening_at` answers
+`scheduled_for`; `list_polls` returns a poll that lives inside a
+discussion (3.16+); membership rows carry `moderator`. The Markdown
+guard refuses an open `until_vote` poll's thread by `topic_id` and
+`discussion_id` — Loomio's own export of the same thread still prints
+the results — and allows an `until_closed` one. The server's request
+log shows one `GET /b2/groups` (the first probe) and every other call on
+`/user0`. Everything created was soft-deleted. The `vote_weight_*`
+fields (3.22.2) and event polls were not exercised live: the instance
+ran 3.22.1 and had no event poll.
 
 **2026-11-06, Loomio 3.15.0 (master 5cde393b9), connector 0.0.18,
 non-admin key, the same sandbox group.** After the reference instance
