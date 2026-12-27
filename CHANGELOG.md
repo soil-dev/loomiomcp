@@ -1,5 +1,70 @@
 # Changelog
 
+## 0.0.20 — 2026-12-27
+
+**Loomio 3.22 adoption and dependency updates.** The reference instance
+moved from 3.15.0 to 3.22.1 (seven releases). The routes did not change,
+but one write did, and Loomio gained a role and several poll fields the
+connector did not relay. No tool is added or removed (14 / 24 / 33 per
+mode).
+
+Fixed:
+
+- **`create_poll` opens polls again on Loomio 3.22+.** Since 3.22.0
+  Loomio saves a new poll as an unopened draft unless `opening_at` or
+  `open_now: true` is sent; the connector sent neither, so every poll it
+  created on 3.22 was a draft (reported honestly as `opened: false` with
+  a warning, but not what was asked for). A poll with `closing_at` and no
+  `opening_at` now carries `open_now: true` on Loomio ≥ 3.22. The
+  version is resolved first (a bounded health probe when none is known
+  or the known one is stale); when it stays unknown nothing is guessed.
+
+Added:
+
+- `opening_at` on `create_poll` and `update_poll` (Loomio 3.14+): now or
+  a past time opens, a future time schedules; a scheduled create answers
+  `scheduled_for`. It is how a 3.22 draft is opened later. Refused before
+  any request on an older or unknown Loomio.
+- The Moderator role (Loomio 3.21): `moderator` on `list_memberships`
+  rows, on the own membership in `list_groups` / `check_connection`, on
+  `list_instance_memberships` rows, and as an input of
+  `update_membership_roles` (refused before any request below 3.21). The
+  forced `loomio.groups_changed` event carries `moderator_gained` /
+  `moderator_lost`. Moderators do not see member emails, so
+  `loomio.admin_scope` is unchanged.
+- Poll fields: `quorum_operator` (with a quorum), the `event_*` fields
+  and `time_zone` on event polls (`time_zone` also on meeting polls),
+  `exclude_from_votes_cast: true` on options it applies to, and on
+  weighted polls `vote_weight_eligible` / `_cast` / `_uncast` /
+  `_none_of_the_above` (Loomio 3.22.2+). The last is a tally: it joined
+  the client-side result gate and is hidden from a reader who has not
+  voted on an `until_vote` poll, like the other results. Event polls can
+  be read, not created.
+- Group fields on `get_group`: `moderators_can_add_members`,
+  `active_polls_count`, `calendar_enabled`, `tasks_enabled`.
+- A 403 `{"error":"Forbidden"}` on the User API (Loomio 3.17 spam rules
+  blocking the connector user's address) is explained as such
+  (`kind: "blocked"`) instead of as an unrecognised body.
+
+Changed:
+
+- `TESTED_LOOMIO_VERSION` is 3.22.1. `list_polls` on Loomio 3.16+ also
+  returns polls inside discussions (Loomio's change; documented).
+- The catalogue ceilings rise by 500 B each for the two new inputs:
+  36,209 B full (ceiling 36,500), 44,802 B with the Server-API tools
+  (45,000), 16,947 B read-only (17,000).
+- Dependencies: `@modelcontextprotocol/sdk` 1.32.3, `undici` 8.14.1,
+  `express-rate-limit` 8.7.6, `typescript` 7.1.2, `vitest` 5.1.2,
+  `@types/node` 26.6.12, `@biomejs/biome` 2.6.12. Transitive `hono`
+  4.13.28, `@hono/node-server` 2.2.0 and `cross-spawn` 7.1.2 (via the
+  MCP SDK) and `vite` 8.4.6 (via vitest) clear four advisories, two of
+  them critical; `npm audit` reports none.
+- Container base `node:24-slim` → `node:26-slim` (LTS, pinned by
+  digest; Node 26 has been in the CI matrix since 0.0.19).
+  `actions/setup-node` 7.2.0.
+
+Tests: 1,081 (22 new in tests/loomio-3-22.test.ts).
+
 ## 0.0.19 — 2026-11-06
 
 **Dependency release.** No tool, input or output changes; no Loomio

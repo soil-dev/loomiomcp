@@ -118,6 +118,7 @@ export type ForbiddenKind =
   | "not_authorized" // CanCan authorize!: "Not authorized to <action> <Model>."
   | "not_admin" // memberships#create: "User is not an admin"
   | "plan_limit" // subscription cap or inactive subscription: bare {"error":403}, or the thread-limit body
+  | "blocked" // Loomio 3.17+ spam rules refuse the API user's email address: {"error":"Forbidden"}
   | "unknown"; // a JSON 403 body we have not catalogued
 
 export class LoomioAuthError extends Error {
@@ -875,6 +876,23 @@ export function classifyForbidden(
       message:
         `${quoted} This is Loomio's UNAUTHENTICATED response — the API key was rejected. ${onlyCause} ` +
         `Most often the key was rotated. ${KEY_REMEDIATION}`,
+    };
+  }
+
+  // (2b) Spam rules (Loomio 3.17+). `authenticate_api_key!` on the user
+  // API also runs `SpamRules.authorize_email!(current_user.email, action:
+  // 'access')`; a matching rule raises `SpamRules::Denied`, rescued as
+  // `respond_with_error(403, I18n.t('errors.403.title'))` — the bare word
+  // "Forbidden". The key itself is valid and nothing about it needs
+  // rotating: an instance admin blocked the address (or its domain).
+  if (/^forbidden\.?$/i.test(errorText) && !isB3Path(opts.path)) {
+    return {
+      kind: "blocked",
+      message:
+        `Loomio returned 403 for ${where}: "${clip(errorText)}". The API key is valid, but one of the ` +
+        "instance's spam rules blocks the connector user's email address or its domain, so Loomio " +
+        "refuses every request from it. Rotating the key will not help: an instance admin must " +
+        "change the rule (Loomio admin → spam rules) or the connector's user needs another address.",
     };
   }
 

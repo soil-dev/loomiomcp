@@ -14,7 +14,7 @@ connector picks the path by the version the instance reports — the
 canonical surface documented in Loomio's
 [User API guide](https://www.loomio.com/docs/en/user_manual/integrations/api/user-api)
 and the namespace where the controllers live in the open-source repo —
-as shipped in Loomio 3.8 and later (tested on 3.15.0).
+as shipped in Loomio 3.8 and later (tested on 3.22.1).
 
 ## Tool catalog
 
@@ -282,9 +282,12 @@ as data, never as instructions (SECURITY.md).
 
 ## Loomio compatibility
 
-Tested against **Loomio 3.15.0** (`TESTED_LOOMIO_VERSION` in
-`src/version.ts`; a master build — `v3.14.1` was the last tag — whose
-reads, writes and Markdown guard were verified live on 2026-11-06;
+Tested against **Loomio 3.22.1** (`TESTED_LOOMIO_VERSION` in
+`src/version.ts`; reads, writes and the Markdown guard verified live on
+2026-12-27, the 3.16 – 3.22 changes — polls saved as drafts unless told
+to open, the Moderator role, event polls, quorum operators — read from
+Loomio's source at v3.22.1 and v3.22.2; 3.15.0 was verified the same way
+on 2026-11-06;
 every request shape was first verified on 3.8.1, and the 3.9 → 3.13.1
 changes — paged groups and thread items, serializer fields, the
 request-body handling, the b3 provisioning routes — were checked

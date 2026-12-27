@@ -20,9 +20,13 @@ it), and **everything Loomio returns is untrusted text** (see "Loomio
 content is untrusted input"). What remains open after this release is
 listed at the end, under "Accepted risks".
 
-Everything below is stated against Loomio 3.15.0 (`TESTED_LOOMIO_VERSION`
-in `src/version.ts`): written against 3.13.1 and re-read for 3.14 /
-3.15, whose changes — versioned API paths, renamed poll fields, the
+Everything below is stated against Loomio 3.22.1 (`TESTED_LOOMIO_VERSION`
+in `src/version.ts`): written against 3.13.1 and re-read for 3.14 – 3.22.
+The 3.16 – 3.22 changes alter none of the rules here: the Markdown
+export, the result-visibility predicate and the email rule (member
+emails only for groups the API user ADMINISTERS — the new Moderator role
+does not see them) are unchanged, and the connector's exposure watch now
+also reports a moderator role gained or lost. The 3.14 / 3.15 changes — versioned API paths, renamed poll fields, the
 inverted `polls_one_at_a_time` thread setting, `SERVER_API_KEY` —
 change no rule in this file beyond the names noted where they occur.
 3.9 → 3.13.1 changed what this file depends on in

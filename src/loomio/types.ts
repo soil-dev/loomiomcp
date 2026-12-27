@@ -126,6 +126,8 @@ export interface LoomioMembership {
   user_id: number;
   inviter_id?: number | null;
   admin?: boolean;
+  /** 3.21+: thread-admin capabilities across the group; no access to member emails. */
+  moderator?: boolean;
   delegate?: boolean;
   /** Vote weight as a decimal STRING ("1", "2.5"; `VoteWeight.format`, 14c07ef6c, 3.10+). */
   weight?: string;
@@ -269,6 +271,20 @@ export interface LoomioPoll {
   voter_has_access?: boolean;
   hide_results?: LoomioHideResults | string;
   opening_at?: string | null;
+  /** 3.21+: 'gte' (at least) or 'gt' (more than); meaningful only with `quorum_pct`. */
+  quorum_operator?: string | null;
+  /** 3.21+ event polls (`poll_type: 'event'`). */
+  event_starts_at?: string | null;
+  event_ends_at?: string | null;
+  event_all_day?: boolean | null;
+  event_location?: string | null;
+  event_cancelled_at?: string | null;
+  time_zone?: string | null;
+  /** 3.22.2+, weighted polls only: decimal strings. */
+  vote_weight_eligible?: number | string | null;
+  vote_weight_cast?: number | string | null;
+  vote_weight_uncast?: number | string | null;
+  vote_weight_none_of_the_above?: number | string | null;
   /** null for a draft or a scheduled poll (nobody can vote yet). */
   opened_at?: string | null;
   closing_at?: string | null;
@@ -307,6 +323,8 @@ export interface LoomioPollOption {
   icon?: string | null;
   meaning?: string | null;
   prompt?: string | null;
+  /** 3.21+: votes for this option do not count towards votes cast. */
+  exclude_from_votes_cast?: boolean;
   [key: string]: unknown;
 }
 

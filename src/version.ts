@@ -16,21 +16,17 @@
  * `major.minor` to this and logs a one-time `loomio.version_drift`
  * warning when they differ — a prompt to re-verify, not an error.
  *
- * 3.15.0 (since 0.0.18): Loomio versioned its APIs in 3.14.0 (`/user0`
- * and `/server0` beside the `/b2` / `/b3` compatibility paths, which
- * "will be removed in a later release") and renamed the poll
- * participation / scoring fields and the `polls_one_at_a_time` thread
- * setting; the connector follows the instance's version
- * (src/loomio/api-dialect.ts, src/loomio/poll-fields.ts). The user-API
- * routes, serializers and permitted params were checked against Loomio's
- * source at the commit the reference instance ran (5cde393b9, "3.15.0"
- * on master — Loomio had tagged v3.14.1 but not v3.15.0 at the time)
- * and live against that instance in a sandbox group (reads, writes, the
- * Markdown guard). The server-API provisioning tools
- * (src/tools/server-admin.ts) remain verified through Loomio's source,
- * integration tests and server-API docs only — the reference deployment
- * holds no server secret.
+ * 3.22.1 (since 0.0.20): the routes are unchanged since 3.14 (`/user0`,
+ * `/server0`, the `/b2` / `/b3` compatibility paths still mounted). What
+ * 3.16 – 3.22 changed and the connector follows: `POST …/polls` saves a
+ * draft unless told to open (3.22.0 — `open_now`), the Moderator role and
+ * event polls (3.21.0), quorum operators, vote-weight totals, group poll
+ * lists that include polls inside discussions (3.16.0), spam-rule
+ * refusals on the user API (3.17.0). Checked against Loomio's source at
+ * v3.22.1 and v3.22.2 and live against a 3.22.1 instance in a sandbox
+ * group (reads, writes, the Markdown guard). The server-API tools remain
+ * verified through Loomio's source, tests and docs only.
  */
-export const VERSION = "0.0.19";
+export const VERSION = "0.0.20";
 
-export const TESTED_LOOMIO_VERSION = "3.15.0";
+export const TESTED_LOOMIO_VERSION = "3.22.1";

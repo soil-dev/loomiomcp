@@ -122,6 +122,10 @@ export const HIDDEN_RESULT_FIELDS = [
   "scores_by_option",
   "total_score",
   "stv_results",
+  // 3.22.2+ (weighted polls): the vote weight behind "none of the above" IS a
+  // tally. PollSerializer gates it on `results_visible?`, which — like the
+  // four above — ignores `until_vote` for a reader who has not voted.
+  "vote_weight_none_of_the_above",
 ] as const;
 
 export type GatedPoll<T extends LoomioPoll> = Omit<T, (typeof HIDDEN_RESULT_FIELDS)[number]> &

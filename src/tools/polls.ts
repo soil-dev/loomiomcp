@@ -58,7 +58,14 @@ import {
   titleText,
 } from "./_common.js";
 import { resolveThread, type ThreadRef } from "./threads.js";
-import { type ApiDialect, apiDialect, userApiPath } from "../loomio/api-dialect.js";
+import {
+  type ApiDialect,
+  apiDialect,
+  loomioVersionAtLeast,
+  POLL_OPEN_NOW_SINCE,
+  userApiPath,
+} from "../loomio/api-dialect.js";
+import { getKnownLoomioVersion, resolveApiDialect } from "../loomio/health.js";
 import { legacyPollParams } from "../loomio/poll-fields.js";
 
 // ── Shaping a poll record ───────────────────────────────────────────────────
@@ -184,6 +191,13 @@ export const POLL_FIELDS = [
   "vote_count_cast",
   "vote_count_uncast",
   "vote_count_eligible",
+  // 3.22.2+, weighted polls only (PollSerializer `include_vote_weight_*?`):
+  // decimal strings; cast / uncast follow participation visibility, the
+  // none-of-the-above weight is a result (HIDDEN_RESULT_FIELDS).
+  "vote_weight_eligible",
+  "vote_weight_cast",
+  "vote_weight_uncast",
+  "vote_weight_none_of_the_above",
   "versions_count",
   "results",
   "scores_by_option",
@@ -205,6 +219,16 @@ export const POLL_FIELDS = [
   "quorum_reached",
   "quorum_threshold",
   "quorum_shortfall",
+  // 3.21+: 'gte' (at least, the only rule before) or 'gt' (more than).
+  "quorum_operator",
+  // 3.21+ event polls (`poll_type: 'event'`); null on every other type and
+  // dropped there. `time_zone` is kept for event and meeting polls only.
+  "time_zone",
+  "event_starts_at",
+  "event_ends_at",
+  "event_all_day",
+  "event_location",
+  "event_cancelled_at",
   "weighted_voting",
   "current_outcome_id",
   "my_stance_id",
@@ -216,7 +240,21 @@ export const POLL_FIELDS = [
 ] as const;
 
 /** Meaningless when `quorum_pct` is null (the poll has no quorum); see the module note. */
-const QUORUM_FIELDS = ["quorum_threshold", "quorum_shortfall", "quorum_reached"] as const;
+const QUORUM_FIELDS = [
+  "quorum_threshold",
+  "quorum_shortfall",
+  "quorum_reached",
+  "quorum_operator",
+] as const;
+
+/** Meaningful on an event poll only (Loomio 3.21+); every other type carries nulls. */
+const EVENT_FIELDS = [
+  "event_starts_at",
+  "event_ends_at",
+  "event_all_day",
+  "event_location",
+  "event_cancelled_at",
+] as const;
 
 /** Result breakdowns a LIST row leaves to get_poll (`scores_by_option` / `total_score` stay). */
 const LIST_POLL_DROP = ["results", "stv_results"] as const;
@@ -318,6 +356,11 @@ export function shapePoll(
   // See the module note: no quorum → no quorum figures; the result
   // headings matter only where results are in vote-weight units.
   if (record.quorum_pct == null) for (const f of QUORUM_FIELDS) delete base[f];
+  // Event fields describe an event poll; the time zone matters where the
+  // options or the event are times. Elsewhere they are noise (nulls, or
+  // the author's zone on every row).
+  if (record.poll_type !== "event") for (const f of EVENT_FIELDS) delete base[f];
+  if (record.poll_type !== "event" && record.poll_type !== "meeting") delete base["time_zone"];
   if (!weighted) delete base["result_heading_keys"];
   const withCounts = Array.isArray(record.attachments)
     ? { ...base, attachments_count: record.attachments.length }
@@ -330,7 +373,12 @@ export function shapePoll(
   const poll_options = (side.poll_options ?? [])
     .filter((o) => o.poll_id === record.id)
     .sort((a, b) => (a.priority ?? 0) - (b.priority ?? 0))
-    .map((o) => pick(o, POLL_OPTION_FIELDS));
+    .map((o) => ({
+      ...pick(o, POLL_OPTION_FIELDS),
+      // 3.21+: a vote for this option (typically Abstain) does not count
+      // towards votes cast / quorum. Stated only where it applies.
+      ...(o.exclude_from_votes_cast === true ? { exclude_from_votes_cast: true } : {}),
+    }));
   if (list && poll_options.length > 0) delete truncated["poll_option_names"];
 
   // `current_outcome_id` is authoritative; fall back to the latest
@@ -591,6 +639,7 @@ const pollSettingFields = {
   closing_at: isoTimestamp.describe(
     "ISO-8601, future; omitted = unchanged. To end voting soon pass the next full hour.",
   ),
+  opening_at: isoTimestamp.describe("ISO-8601: now/past opens, future schedules (Loomio 3.14+)."),
   hide_results: HideResultsEnum.optional().describe(
     "Default 'off'; anonymous polls force 'until_closed'.",
   ),
@@ -823,15 +872,40 @@ export interface PollWriteResult {
 export interface CreatePollResult extends PollWriteResult {
   /** False when Loomio saved the poll as a draft (no `closing_at` → `opened_at` null): nobody can vote yet. */
   opened: boolean;
-  /** Present when `opened` is false: what happened and how to open the poll. */
+  /** Present when `opened` is false and nothing is scheduled: what happened and how to open the poll. */
   warning?: string;
+  /** Present when the poll is scheduled: the future `opening_at` at which Loomio opens it. */
+  scheduled_for?: string;
 }
 
 const UNOPENED_WARNING =
-  "Poll saved but NOT open for voting: no closing_at was given, so Loomio left opened_at null. " +
-  "Members cannot vote and list_polls (status 'active') will not show it. Call update_poll with a " +
-  "future closing_at to open it (Loomio then announces it to eligible voters unless notify_on_open " +
-  "is false), or delete_poll if it was not meant as a draft.";
+  "Poll saved but NOT open for voting (opened_at is null): Loomio keeps a poll without closing_at " +
+  "as a draft, and Loomio 3.22+ keeps every new poll a draft until it is told to open — the " +
+  "connector asks for that only when it knows the instance's version. Members cannot vote and " +
+  "list_polls (status 'active') will not show it. To open it call update_poll with a future " +
+  "closing_at and, on Loomio 3.14+, opening_at set to the current time (Loomio then announces it " +
+  "to eligible voters unless notify_on_open is false; it opens only once it has a voter), or " +
+  "delete_poll if it was not meant as a draft.";
+
+/**
+ * `opening_at` exists as a poll param from Loomio 3.13.2; the connector
+ * offers it with the versioned API generation (3.14+). On an older or
+ * unknown server it is refused before anything is written: there the
+ * param answers 400 (`PermittedParams`, `:raise`).
+ */
+function assertOpeningAtSupported(tool: string, dialect: ApiDialect | undefined): void {
+  if (dialect === "versioned") return;
+  const seen = getKnownLoomioVersion();
+  throw new LoomioApiError(
+    dialect === undefined ? 503 : 400,
+    `${tool}: opening_at needs Loomio 3.14 or later; the instance ` +
+      (dialect === undefined
+        ? "version is unknown or stale (the public GET /v1/boot/version probe did not answer — " +
+          "run check_connection and retry)"
+        : `reports version ${seen}`) +
+      ". Nothing was changed.",
+  );
+}
 
 function shapePollWrite(body: PollsResponse, where: string): PollWriteResult {
   const record = body.polls?.[0];
@@ -920,11 +994,30 @@ export async function createPoll(input: CreatePollInput): Promise<CreatePollResu
     }
   }
 
+  // Opening. Through Loomio 3.21 a poll with a future closing_at opened
+  // at once; from 3.22.0 (b83b1b764) `POST …/polls` saves a DRAFT unless
+  // `opening_at` or `open_now: true` is sent. The connector's contract is
+  // unchanged — closing_at given, no opening_at: the poll opens now — so
+  // on 3.22+ it sends `open_now: true` (the server stamps the time, no
+  // clock skew). `open_now` is not a permitted param before 3.22 (400),
+  // hence the version must be known: a bounded probe when it is unknown
+  // or stale; if it stays unknown nothing is sent and an unopened echo
+  // carries the warning. A caller's own opening_at (3.14+) is sent as is:
+  // past or now opens, future schedules.
+  let openNow = false;
+  if (attrs.opening_at !== undefined) {
+    assertOpeningAtSupported("create_poll", await resolveApiDialect());
+  } else if (attrs.closing_at !== undefined) {
+    await resolveApiDialect();
+    openNow = loomioVersionAtLeast(POLL_OPEN_NOW_SINCE);
+  }
+
   const { rest, recipients } = splitRecipients(attrs);
   const pollAttrs =
     attachTopicId !== undefined
       ? { ...rest, topic_id: attachTopicId, ...recipients }
       : { ...rest, group_id, ...recipients };
+  if (openNow) (pollAttrs as Record<string, unknown>)["open_now"] = true;
   // One dialect snapshot for the path AND the body (security review F-18-04).
   const dialect = apiDialect();
   const postPath = userApiPath("/polls", dialect);
@@ -965,7 +1058,14 @@ export async function createPoll(input: CreatePollInput): Promise<CreatePollResu
   // note): say so on the result instead of leaving `opened_at: null` for
   // the caller to notice.
   const opened = created?.opened_at != null;
-  return opened ? { ...shaped, opened } : { ...shaped, opened, warning: UNOPENED_WARNING };
+  if (opened) return { ...shaped, opened };
+  // Scheduled (a future opening_at with a closing_at) is what was asked
+  // for, not a surprise draft: say when it opens instead of warning.
+  const opensAt = typeof created?.opening_at === "string" ? Date.parse(created.opening_at) : NaN;
+  if (created?.closing_at != null && Number.isFinite(opensAt) && opensAt > Date.now()) {
+    return { ...shaped, opened, scheduled_for: created.opening_at as string };
+  }
+  return { ...shaped, opened, warning: UNOPENED_WARNING };
 }
 
 // ── update_poll ─────────────────────────────────────────────────────────────
@@ -1091,6 +1191,9 @@ export async function updatePoll(
   // Refuse the write before the option lookup spends a call (see create).
   if (isReadOnly()) throw new LoomioReadOnlyError("PATCH");
   const { id_or_key, options, ...attrs } = input;
+  if (attrs.opening_at !== undefined) {
+    assertOpeningAtSupported("update_poll", await resolveApiDialect());
+  }
   const path = userApiPath(`/polls/${encodePathSegment(id_or_key)}`);
 
   // `options` REPLACES on the wire (see the module note): read the stored

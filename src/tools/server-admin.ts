@@ -9,7 +9,12 @@ import {
 } from "../loomio/client.js";
 import { pick } from "../loomio/shape.js";
 import { emailAddress, positiveId } from "./_common.js";
-import { serverApiPath } from "../loomio/api-dialect.js";
+import {
+  loomioVersionAtLeast,
+  MODERATOR_ROLE_SINCE,
+  serverApiPath,
+} from "../loomio/api-dialect.js";
+import { getKnownLoomioVersion, resolveApiDialect } from "../loomio/health.js";
 
 // ── b3 provisioning: groups and memberships (Loomio ≥ 3.13.0) ──────────────
 //
@@ -128,6 +133,8 @@ export interface B3Membership {
   user_email: string | null;
   user_name: string | null;
   admin: boolean;
+  /** Loomio 3.21+ only. */
+  moderator?: boolean;
   delegate: boolean;
   accepted_at: string | null;
   /** `accepted_at.nil?`: an invitation not yet accepted. */
@@ -142,6 +149,7 @@ const MEMBERSHIP_FIELDS = [
   "user_email",
   "user_name",
   "admin",
+  "moderator",
   "delegate",
   "accepted_at",
   "pending",
@@ -507,14 +515,20 @@ export const updateMembershipRolesSchema = z
   .strictObject({
     id: positiveId.describe("Membership id (list_instance_memberships), not a user id."),
     admin: z.boolean().optional().describe("Group admin (coordinator) role; omitted = unchanged."),
+    moderator: z.boolean().optional().describe("Moderator role (Loomio 3.21+)."),
     delegate: z.boolean().optional().describe("Delegate role; omitted = unchanged."),
   })
   .superRefine((input, ctx) => {
-    if (input.admin === undefined && input.delegate === undefined) {
+    if (
+      input.admin === undefined &&
+      input.moderator === undefined &&
+      input.delegate === undefined
+    ) {
       ctx.addIssue({
         code: "custom",
         path: ["admin"],
-        message: "Pass admin and/or delegate (Loomio answers 400 when no role is given).",
+        message:
+          "Pass admin, moderator and/or delegate (Loomio answers 400 when no role is given).",
       });
     }
   });
@@ -530,6 +544,25 @@ export async function updateMembershipRoles(
 ): Promise<UpdateMembershipRolesResult> {
   const roles: Record<string, boolean> = {};
   if (input.admin !== undefined) roles["admin"] = input.admin;
+  if (input.moderator !== undefined) {
+    // The Moderator role exists from Loomio 3.21.0; before it the param
+    // is not permitted (`params.require(:membership).permit(:admin,
+    // :delegate)` under `:raise` → 400). Refuse rather than guess when the
+    // version is unknown, stale or older — nothing is written.
+    const dialect = await resolveApiDialect();
+    if (dialect === undefined || !loomioVersionAtLeast(MODERATOR_ROLE_SINCE)) {
+      const seen = getKnownLoomioVersion();
+      throw new LoomioApiError(
+        dialect === undefined ? 503 : 400,
+        "update_membership_roles: the moderator role needs Loomio 3.21 or later; the instance " +
+          (dialect === undefined || !seen
+            ? "version is unknown or stale (run check_connection and retry)"
+            : `reports version ${seen}`) +
+          ". Nothing was changed.",
+      );
+    }
+    roles["moderator"] = input.moderator;
+  }
   if (input.delegate !== undefined) roles["delegate"] = input.delegate;
   const path = serverApiPath(`/memberships/${input.id}`);
   let resp: B3MembershipResponse;

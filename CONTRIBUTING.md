@@ -26,7 +26,7 @@ rewrites `src`, `tests` and `scripts` in place before a commit.
 - `src/daily-quota.ts` — open-DCR per-source, per-UTC-day tool-call and result-byte quotas (charged in `registerTool`); `src/deployment.ts` — the process-wide open-DCR flag tool code reads
 - `src/loomio/secrets.ts` — the one place the two Loomio credentials are read, validated (printable ASCII, fixed refusal text) and scrubbed from error text (`scrubSecrets`)
 - `src/loomio/group-scope.ts` — the `LOOMIO_MCP_GROUP_IDS` allow-list (input checks, record checks, collection filters); `src/loomio/group-watch.ts` — the forced `loomio.groups_changed` / `loomio.admin_scope` events the health probe drives
-- `src/loomio/types.ts` — wire shapes of Loomio's serializers, 3.8.1 through 3.15.0, poll fields under their 3.14 names (everything optional; Loomio hides fields conditionally, and fields removed or added since are marked with their version)
+- `src/loomio/types.ts` — wire shapes of Loomio's serializers, 3.8.1 through 3.22.1, poll fields under their 3.14 names (everything optional; Loomio hides fields conditionally, and fields removed or added since are marked with their version)
 - `src/loomio/shape.ts` — pure response shaping: `joinTopics`, `slimUser` / `slimGroup`, `truncateText` / `truncateField`, `highlightToMarkdown`, the canonical URL builders
 - `src/loomio/visibility.ts` — poll result gating (Loomio's `results_visible?(voted:)` applied client-side) and `VisibilityRefusalError`, which `get_thread_markdown` throws where Loomio's export would ignore the rule
 - `src/loomio/health.ts` + `health-cache.ts` — key-health probe (`GET /user0/groups` on Loomio ≥ 3.14, `/b2/groups` before and for a process's first probe — `healthProbePath` — plus the public `GET /v1/boot/version`), 60 s cache, the parsed groups body kept beside the verdict, forced `loomio.auth` / `loomio.version_drift` events; `resolveApiDialect` (probes when no version is known yet; the writes that send a renamed thread setting call it)
@@ -37,7 +37,7 @@ rewrites `src`, `tests` and `scripts` in place before a commit.
 - `src/auth/` — OAuth provider (stateless client_ids, codes and tokens; legacy v0.0.16 verification until its sunset), HMAC signing with per-kind HKDF sub-keys (`token.ts`), and the open-DCR redirect policy (`redirect-policy.ts`)
 - `src/http/` — Express app, OAuth routes, MCP transport wiring, `health.ts` (`GET /health`), `rate-limit.ts` (per-IP limiter and keying rule shared by `/mcp`, `/health` and the OAuth routes)
 - `src/log.ts` — structured event emission, `redactPath`, `clientIdTag` and the per-`/mcp`-request context (chain stats, upstream budget, disconnect signal, quota key); see OPTIMIZATIONS.md
-- `tests/fixtures.ts` — anonymised response builders every tool test shares (3.8.1 shapes, updated to 3.15.0); `tests/test-helpers.ts` — the undici mock (`mockFetch`, `mockFetchRoutes`, `mockFetchPaged` — which emulates Loomio's bounded pages and the pre-3.11.1 whole-collection reply —, `expectBearerAuth`)
+- `tests/fixtures.ts` — anonymised response builders every tool test shares (3.8.1 shapes, updated to 3.15.0; tests/loomio-3-22.test.ts adds the 3.21 / 3.22 fields); `tests/test-helpers.ts` — the undici mock (`mockFetch`, `mockFetchRoutes`, `mockFetchPaged` — which emulates Loomio's bounded pages and the pre-3.11.1 whole-collection reply —, `expectBearerAuth`)
 
 ## Public-repo hygiene
 
@@ -147,9 +147,9 @@ third-party artefact. Never replace a pin with a tag.
    on a self-naming field). The catalogue is paid by every session
    before its first question: `npm run build && node
    scripts/catalog-size.mjs` prints the bytes per tool, and
-   `tests/server.test.ts` fails above 36 000 bytes for the 24 full-mode
+   `tests/server.test.ts` fails above 36 500 bytes for the 24 full-mode
    tools (17 000 for the 14 read-only tools — prefix
-   `LOOMIO_MCP_READONLY=1` to measure them —, 44 500 for the 33 with
+   `LOOMIO_MCP_READONLY=1` to measure them —, 45 000 for the 33 with
    b3; instructions ≤ 1 800 chars). Field-by-field
    outputs, permission rules and the exact 403 / 404 texts go into
    HOWTO.md "Tool reference", one subsection per tool.
