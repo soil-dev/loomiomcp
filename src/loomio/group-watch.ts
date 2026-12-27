@@ -40,6 +40,8 @@ export interface GroupSnapshot {
   total: number | null;
   ids: number[];
   admin: number[];
+  /** Groups where the API user is a Moderator (Loomio 3.21+): thread-admin powers across the group. */
+  moderator: number[];
   privacy: Map<number, string>;
 }
 
@@ -49,6 +51,8 @@ export interface GroupsChange {
   removed: number[];
   admin_gained: number[];
   admin_lost: number[];
+  moderator_gained: number[];
+  moderator_lost: number[];
   privacy_changed: number[];
   total_before: number | null;
   total_after: number | null;
@@ -82,8 +86,19 @@ export function snapshotOf(body: GroupsIndexResponse): GroupSnapshot {
     total: typeof body.meta?.total === "number" ? body.meta.total : null,
     ids: sortedIds(groups.map((g) => g.id).filter((id) => typeof id === "number")),
     admin: adminGroupIds(body),
+    moderator: moderatorGroupIds(body),
     privacy,
   };
+}
+
+/** Group ids where one of the API user's own membership rows has `moderator: true` (Loomio 3.21+). */
+export function moderatorGroupIds(body: GroupsIndexResponse): number[] {
+  const rows = Array.isArray(body.memberships) ? body.memberships : [];
+  return sortedIds(
+    rows
+      .filter((m) => m.moderator === true && typeof m.group_id === "number")
+      .map((m) => m.group_id),
+  );
 }
 
 /** Group ids where one of the API user's own membership rows has `admin: true`. */
@@ -104,12 +119,16 @@ export function diffSnapshots(
   const a = new Set(after.ids);
   const ba = new Set(before.admin);
   const aa = new Set(after.admin);
+  const bm = new Set(before.moderator);
+  const am = new Set(after.moderator);
   const change: GroupsChange = {
     at,
     added: after.ids.filter((id) => !b.has(id)),
     removed: before.ids.filter((id) => !a.has(id)),
     admin_gained: after.admin.filter((id) => !ba.has(id)),
     admin_lost: before.admin.filter((id) => !aa.has(id)),
+    moderator_gained: after.moderator.filter((id) => !bm.has(id)),
+    moderator_lost: before.moderator.filter((id) => !am.has(id)),
     privacy_changed: after.ids.filter(
       (id) => before.privacy.has(id) && before.privacy.get(id) !== after.privacy.get(id),
     ),
@@ -121,6 +140,8 @@ export function diffSnapshots(
     change.removed.length > 0 ||
     change.admin_gained.length > 0 ||
     change.admin_lost.length > 0 ||
+    change.moderator_gained.length > 0 ||
+    change.moderator_lost.length > 0 ||
     change.privacy_changed.length > 0 ||
     before.total !== after.total;
   return changed ? change : undefined;

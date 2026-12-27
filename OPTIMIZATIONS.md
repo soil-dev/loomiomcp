@@ -18,7 +18,7 @@ for 0.0.16 / Loomio 3.13.1: where Loomio ≥ 3.11.1 pages a collection
 (the groups index, thread items — at most 500 rows per request), the
 connector requests 500 at a time and follows only the pages the call
 needs, within a per-call page cap, flagging a walk the cap stopped.
-0.0.18 / Loomio 3.15.0 changed no request count: the API path
+0.0.20 / Loomio 3.22 adds one case: `create_poll` pays a health-probe pair when no Loomio version is known yet or the known one is older than a minute (it must know whether to send `open_now`). 0.0.18 / Loomio 3.15.0 changed no request count: the API path
 generation (`/user0` on Loomio ≥ 3.14, `/b2` before — paths below are
 quoted in the pre-3.14 form) and the poll field renaming cost nothing
 extra; the one addition is a health probe before an `update_discussion`
@@ -109,7 +109,7 @@ annotations; create_poll (4.9 KB) and update_poll (4.0 KB) share 20
 poll-setting fields emitted twice. `scripts/catalog-size.mjs` prints
 these numbers from the built server (`--b3`, `--json`) and
 `tests/server.test.ts` pins the ceilings — 14 read-only tools ≤ 17 000
-bytes, 24 ≤ 36 000, 33 with the b3 secret ≤ 44 500, instructions ≤ 1 800
+bytes, 24 ≤ 36 500, 33 with the b3 secret ≤ 45 000 (both raised by 500 in 0.0.20 for `opening_at` and the moderator role), instructions ≤ 1 800
 chars — so growth is a decision, not drift. Next candidates if it must shrink further: emitting the schema
 without the safe-integer bounds and `$schema` (needs an SDK hook; ~3 KB)
 and the twice-emitted poll settings.

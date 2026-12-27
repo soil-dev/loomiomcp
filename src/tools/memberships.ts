@@ -98,6 +98,7 @@ const MEMBERSHIP_FIELDS = [
   "user_id",
   "group_id",
   "admin",
+  "moderator",
   "delegate",
   "weight",
   "title",

@@ -369,7 +369,7 @@ describe("createLoomioMcpServer — instructions and discovery order", () => {
   // only when the operator opts in with LOOMIO_B3_API_KEY. New value =
   // the first 0.0.16 measurement (44 164 B) rounded up to the next 500;
   // the final 0.0.16 texts measure 44 189 B.
-  it("the tools/list catalogue stays under its byte ceiling (14 read-only <= 17 KB, 24 full-mode <= 36 KB, 33 with b3 <= 44.5 KB)", async () => {
+  it("the tools/list catalogue stays under its byte ceiling (14 read-only <= 17 KB, 24 full-mode <= 36.5 KB, 33 with b3 <= 45 KB)", async () => {
     const bytes = (tools: Map<string, Tool>) =>
       Buffer.byteLength(JSON.stringify([...tools.values()]), "utf8");
     const descriptionCap = (name: string) =>
@@ -381,15 +381,20 @@ describe("createLoomioMcpServer — instructions and discovery order", () => {
     expect(bytes(readOnly.tools)).toBeLessThanOrEqual(17_000);
     delete process.env["LOOMIO_MCP_READONLY"];
 
+    // 0.0.20 raised the full and b3 ceilings by 500 B each (36 000 → 36 500,
+    // 44 500 → 45 000): Loomio 3.22 made `opening_at` a necessary input of
+    // create_poll / update_poll (+244 B for the pair) and 3.21 added the
+    // moderator role to update_membership_roles (+78 B). Measured after:
+    // 36 209 / 44 802 B. A further rise needs the same kind of reason.
     const full = await handshake();
     expect(full.tools.size).toBe(24);
-    expect(bytes(full.tools)).toBeLessThanOrEqual(36_000);
+    expect(bytes(full.tools)).toBeLessThanOrEqual(36_500);
     expect((full.instructions ?? "").length).toBeLessThanOrEqual(1_800);
 
     process.env["LOOMIO_B3_API_KEY"] = "long-enough-admin-secret-12345";
     const b3 = await handshake();
     expect(b3.tools.size).toBe(33);
-    expect(bytes(b3.tools)).toBeLessThanOrEqual(44_500);
+    expect(bytes(b3.tools)).toBeLessThanOrEqual(45_000);
 
     // Per-tool caps over the widest set (b3 = full + the nine b3 tools):
     // description <= 700 (350 for delete_* / update_comment), and every

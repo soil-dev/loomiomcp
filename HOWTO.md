@@ -435,7 +435,9 @@ probe reports. Poll fields are named as Loomio 3.14+ names them
 server's version: the connector renames a pre-3.14 server's
 `decided_voters_count`, `stance_counts`, `min_score`, … on the way in
 and translates the settings you send back on the way out
-(NOTES-ON-LOOMIO-API.md, "Loomio 3.13.1 → 3.15.0 changes that matter").
+(NOTES-ON-LOOMIO-API.md, "Loomio 3.13.1 → 3.15.0 changes that matter";
+what 3.16 – 3.22 added is in "Loomio 3.15.0 → 3.22.2 changes that
+matter").
 
 ### Shared conventions
 
@@ -792,6 +794,14 @@ callers walking ids can then not map which hidden records exist
 ### get_poll
 
 - **Inputs:** `id_or_key`; `strip_html` (default false).
+- **Newer fields** (relayed when Loomio sends them): `quorum_operator`
+  (`gte` at least / `gt` more than, with a quorum; Loomio 3.21+), the
+  `event_*` fields and `time_zone` on an event poll (`time_zone` also
+  on a meeting poll), `exclude_from_votes_cast: true` on an option
+  whose votes do not count as cast (typically Abstain), and on a
+  weighted poll `vote_weight_eligible` / `_cast` / `_uncast` /
+  `_none_of_the_above` (Loomio 3.22.2+; the last is hidden with the
+  results).
 - **Cost:** 1.
 - **Returns:** `poll` — id, key, title, full `details` + `details_format`,
   poll_type, group_id, `topic_id`, author_id, closing_at, closed_at,
@@ -842,6 +852,10 @@ callers walking ids can then not map which hidden records exist
   kept poll) — exactly how Loomio reads the parameter; `limit` 1–200;
   `offset`; `description_max_chars` (caps `details`, default 1500);
   `strip_html` (default true).
+- **Scope:** on Loomio 3.16+ the list holds every poll of the group,
+  the ones inside discussions included; before 3.16 only polls that
+  started their own thread. Match a poll to its discussion by
+  `topic_id`.
 - **Cost:** 1.
 - **Returns:** SLIM rows — identity, type, schedule, hide_results /
   anonymous, participation counts, `scores_by_option` + `total_score`
@@ -915,9 +929,22 @@ callers walking ids can then not map which hidden records exist
 - **Returns:** the poll shaped like `get_poll` (`id`, `key`, `url`,
   `poll_options`, `topic_id`) plus `opened` and, when false, a
   `warning`.
+- **Opening:** a poll with `closing_at` opens at once. Loomio 3.22+
+  saves every new poll as a draft unless told to open, so on 3.22+ the
+  connector sends `open_now: true` for you (it resolves the instance's
+  version first: one health-probe pair when none is known or the known
+  one is older than a minute). Pass `opening_at` (Loomio 3.14+) to
+  decide yourself: now or a past time opens, a future time schedules
+  the poll and the reply carries `scheduled_for` instead of `opened:
+  true`. On an older or unknown Loomio `opening_at` is refused before
+  anything is written.
 - **Caveats:** without `closing_at` Loomio saves the poll UNOPENED
   (`opened_at` null): nobody can vote, `list_polls` (status `active`)
-  omits it, and `update_poll` with a future `closing_at` opens it later.
+  omits it, and `update_poll` with a future `closing_at` — plus, on
+  Loomio 3.22+, `opening_at` set to the current time — opens it later
+  (a 3.22 draft opens only once it has a voter). An unopened reply
+  carries `opened: false` and a `warning`. Event polls (`poll_type:
+  'event'`, Loomio 3.21+) can be read but not created here.
   Permission: group admin, member where `members_can_raise_motions`, or
   thread admin, and the thread must allow another poll
   (`polls_one_at_a_time` false — `allow_concurrent_polls` before Loomio
@@ -939,6 +966,9 @@ callers walking ids can then not map which hidden records exist
   `create_poll`, and recipients to add as voters (`recipient_message`
   records a visible "edited" item and notifies; `notify_recipients`
   emails them). At least one field is required.
+- **`opening_at`** (Loomio 3.14+): now or a past time opens a draft
+  that has a future `closing_at` and at least one voter; a future time
+  schedules it. This is how a Loomio 3.22 draft is opened.
 - **Cost:** 1 (`PATCH /b2/polls/{id}`); 2 with `options`.
 - **`options` semantics:** Loomio's PATCH reads `options` as the
   COMPLETE set and deletes every unlisted option together with the votes
@@ -1513,7 +1543,7 @@ return `total` (Loomio's `meta.total`), `returned` and `next_offset`
   b3 fails the whole call); the error says which; 403 `{error: 403}` =
   the group's subscription is inactive or expired, or the addition
   would pass its member cap. Confirm the address list with the human first.
-- **`update_membership_roles({id, admin?, delegate?})`** — 1 call
+- **`update_membership_roles({id, admin?, moderator?, delegate?})`** — `moderator` needs Loomio 3.21+ (refused before any request on an older or unknown version); 1 call
   (`PATCH /b3/memberships/{id}` with `{membership: {admin?,
   delegate?}}`, only the roles given; at least one is required).
   Returns the updated `membership` row. A role that turns ON notifies

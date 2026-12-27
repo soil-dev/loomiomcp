@@ -411,7 +411,7 @@ describe("updateMembershipRoles", () => {
     const { updateMembershipRolesSchema } = await import("../src/tools/server-admin.js");
     const none = updateMembershipRolesSchema.safeParse({ id: 9 });
     expect(none.success).toBe(false);
-    expect(JSON.stringify(none.error?.issues)).toMatch(/admin and\/or delegate/);
+    expect(JSON.stringify(none.error?.issues)).toMatch(/admin, moderator and\/or delegate/);
     expect(updateMembershipRolesSchema.safeParse({ id: 9, delegate: false }).success).toBe(true);
     expect(updateMembershipRolesSchema.safeParse({ id: 9, admin: "yes" }).success).toBe(false);
     expect(updateMembershipRolesSchema.safeParse({ id: 9, admin: true, weight: 2 }).success).toBe(

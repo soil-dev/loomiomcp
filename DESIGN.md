@@ -1,8 +1,10 @@
 # Design
 
 Short notes on the load-bearing choices. Loomio facts are stated
-against Loomio 3.15.0 (`TESTED_LOOMIO_VERSION` in `src/version.ts`,
-since 0.0.18; 3.13.1 from 0.0.16). The 3.13.1 → 3.15.0 changes — the
+against Loomio 3.22.1 (`TESTED_LOOMIO_VERSION` in `src/version.ts`,
+since 0.0.20; 3.15.0 from 0.0.18, 3.13.1 from 0.0.16; the 3.16 – 3.22
+changes are in NOTES-ON-LOOMIO-API.md "Loomio 3.15.0 → 3.22.2 changes
+that matter"). The 3.13.1 → 3.15.0 changes — the
 versioned API paths (`/user0` / `/server0`, 3.14.0), the poll field
 renames and the inverted `polls_one_at_a_time` thread setting (3.14.0)
 — are under "Surface area" below. The 3.9 → 3.13.1 changes that matter — the paged groups

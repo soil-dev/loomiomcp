@@ -127,6 +127,7 @@ export const GROUP_SHOW_FIELDS = [
   "parent_id",
   "current_user_membership_id",
   "members_can_add_members",
+  "moderators_can_add_members",
   "members_can_add_guests",
   "members_can_announce",
   "members_can_create_subgroups",
@@ -140,6 +141,7 @@ export const GROUP_SHOW_FIELDS = [
   "members_can_create_templates",
   "admins_can_edit_user_content",
   "polls_count",
+  "active_polls_count",
   "poll_templates_count",
   "discussions_count",
   "group_privacy",
@@ -161,6 +163,9 @@ export const GROUP_SHOW_FIELDS = [
   "category",
   "request_to_join_prompt",
   "current_user_followed",
+  // Loomio 3.21+: per-group feature switches.
+  "calendar_enabled",
+  "tasks_enabled",
   // Loomio 3.8 – 3.10 only (src/loomio/types.ts, "≤ 3.10"): v0.0.16 relayed
   // them through its deny-list and HOWTO.md promises them on those
   // versions; `pick` skips a key a 3.11+ server does not send, so 3.13.1
@@ -175,6 +180,8 @@ export interface GroupMembership {
   /** False while the invitation is pending (`accepted_at` null). */
   accepted: boolean;
   admin: boolean;
+  /** Loomio 3.21+ only (absent before): the Moderator role. */
+  moderator?: boolean;
   delegate: boolean;
   title: string | null;
 }
@@ -184,6 +191,7 @@ function membershipSummary(m: LoomioMembership): GroupMembership {
   return {
     accepted: Boolean(m.accepted_at),
     admin: Boolean(m.admin),
+    ...(typeof m.moderator === "boolean" ? { moderator: m.moderator } : {}),
     delegate: Boolean(m.delegate),
     title: m.title ?? null,
   };
@@ -678,7 +686,7 @@ export async function checkConnection(
       // forced `loomio.groups_changed` log event carries them.
       notes.push(
         `The health probe saw the connector user's groups change at ${change.at} (a group joined or ` +
-          "left, an admin role gained or lost, or a group's privacy changed). Coordinators make such " +
+          "left, an admin or moderator role gained or lost, or a group's privacy changed). Coordinators make such " +
           "changes in Loomio without telling the operator; check that the exposure is still intended.",
       );
     }

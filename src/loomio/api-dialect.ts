@@ -91,6 +91,35 @@ export function dialectForVersion(version: string | null | undefined): ApiDialec
   return parsed && compareVersions(parsed, VERSIONED_SINCE) >= 0 ? "versioned" : "legacy";
 }
 
+/**
+ * First Loomio releases of behaviour the connector must ask for or may
+ * only use from that version on (each from Loomio's release notes and
+ * the commit named in NOTES-ON-LOOMIO-API.md):
+ *
+ *   3.14.0  `opening_at` is a permitted poll param on every supported
+ *           path (it appeared in 3.13.2; the connector treats it as part
+ *           of the versioned generation)
+ *   3.21.0  the Moderator role (`moderator` on memberships)
+ *   3.22.0  `POST …/polls` saves a DRAFT unless `opening_at` or
+ *           `open_now: true` is sent (b83b1b764); `open_now` is permitted
+ */
+export const MODERATOR_ROLE_SINCE = "3.21.0";
+export const POLL_OPEN_NOW_SINCE = "3.22.0";
+
+/**
+ * True when the last Loomio version a probe reported is at least `min`.
+ * False when no version is known: a caller that must not guess resolves
+ * the version first (`resolveApiDialect` in health.ts).
+ */
+export function loomioVersionAtLeast(
+  min: string,
+  version: string | null | undefined = getKnownLoomioVersion(),
+): boolean {
+  const have = version ? parseVersion(version) : undefined;
+  const want = parseVersion(min);
+  return Boolean(have && want && compareVersions(have, want) >= 0);
+}
+
 /** The dialect for the last Loomio version a key-health probe reported (sticky; see the module note). */
 export function apiDialect(): ApiDialect {
   return dialectForVersion(getKnownLoomioVersion());

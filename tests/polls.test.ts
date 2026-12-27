@@ -10,8 +10,10 @@
  * update / delete.
  */
 
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fetch } from "undici";
+import { setCachedHealth } from "../src/loomio/health-cache.js";
+import { resetHealthForTests } from "../src/loomio/health.js";
 import { htmlToText } from "../src/loomio/shape.js";
 import type { LoomioPoll } from "../src/loomio/types.js";
 import { HIDDEN_RESULT_FIELDS } from "../src/loomio/visibility.js";
@@ -33,6 +35,21 @@ import { expectBearerAuth, mockFetch, setupLoomioTest } from "./test-helpers.js"
 
 vi.mock("undici", () => ({ fetch: vi.fn() }));
 setupLoomioTest();
+
+// create_poll asks which Loomio it talks to before deciding how to open a
+// poll (3.22+ needs `open_now`) and probes when no version is known. These
+// tests are about a pre-3.14 server — the `/b2` paths and the auto-opening
+// create — so that version is seeded and no test here pays for a probe.
+// (`unreachable` keeps the cached verdict from colouring 403 messages.)
+// tests/loomio-3-22.test.ts covers the 3.22 behaviour.
+beforeEach(() => {
+  setCachedHealth({
+    key_status: "unreachable",
+    loomio_version: "3.13.1",
+    checked_at: "2026-10-24T00:00:00Z",
+  });
+});
+afterEach(() => resetHealthForTests());
 
 function requestUrl(index = 0): URL {
   const call = vi.mocked(fetch).mock.calls[index];
@@ -666,9 +683,12 @@ describe("createPoll — standalone (group_id)", () => {
     const r = await createPoll({ title: "P", poll_type: "poll", group_id: 3, options: ["A", "B"] });
     expect(r.opened).toBe(false);
     expect(r.warning).toMatch(/NOT open for voting/);
-    expect(r.warning).toMatch(/no closing_at/);
+    expect(r.warning).toMatch(/without closing_at/);
+    expect(r.warning).toMatch(/Loomio 3\.22\+ keeps every new poll a draft/);
     expect(r.warning).toMatch(/list_polls \(status 'active'\) will not show it/);
-    expect(r.warning).toMatch(/update_poll with a future closing_at/);
+    expect(r.warning).toMatch(
+      /update_poll with a future\s+closing_at and, on Loomio 3\.14\+, opening_at/,
+    );
     expect(r.poll.opened_at).toBeNull();
   });
 

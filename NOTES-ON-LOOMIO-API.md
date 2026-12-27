@@ -3,11 +3,15 @@
 Empirical / source-verified behaviour that informs the tool schemas.
 Update as we learn more.
 
-Unless a section says otherwise, "current" means **Loomio 3.15.0** —
-the master build this connector is verified against since 0.0.18
-(`TESTED_LOOMIO_VERSION` in `src/version.ts`): commit 5cde393b9, 87
-commits after tag `v3.14.0`, whose `Version.current` already says
-3.15.0; `v3.14.1` was the last tag on 2026-11-06. The 3.13.1 → 3.15.0
+Unless a section says otherwise, "current" means **Loomio 3.22.1** —
+the release this connector is verified against since 0.0.20
+(`TESTED_LOOMIO_VERSION` in `src/version.ts`; tag `v3.22.1`, 057c49682,
+with `v3.22.2` read as well). What changed after 3.15.0 is in "Loomio
+3.15.0 → 3.22.2 changes that matter" below; statements made "at 3.15.0"
+elsewhere in this file were re-read against v3.22.2 only where that
+table says so. From 0.0.18 the reference was **3.15.0**: commit
+5cde393b9, 87 commits after tag `v3.14.0`, whose `Version.current`
+already said 3.15.0; `v3.14.1` was the last tag on 2026-11-06. The 3.13.1 → 3.15.0
 changes — the versioned API paths (`/user0`, `/server0`), the poll
 field renames, the inverted thread setting — are collected in "Loomio
 3.13.1 → 3.15.0 changes that matter" below. Paths in this file are
@@ -1357,6 +1361,34 @@ column says otherwise.
 
 The OpenAPI mismatches listed for 3.13.1 above were not re-checked
 against the 3.15.0 document except where a row says so.
+
+## Loomio 3.15.0 → 3.22.2 changes that matter (written 2026-12-27)
+
+From Loomio's source, release notes (`docs/release_notes/`) and User API
+guide at `5cde393b9` (the 3.15.0 reference) and tags `v3.22.1` /
+`v3.22.2` (`git diff 5cde393b9..v3.22.2`). "Release" is the first tag
+containing the change. **Unchanged across the range:** the route block
+(same `user0` / `server0` resources; `/b2` and `/b3` still mounted, and
+`LegacyB2Fields` still translates poll fields there), the threads and
+reports controllers, `ThreadMarkdownService` (byte-identical: the export
+still ignores `until_vote`, so the connector's guard stays), the
+result-visibility predicate (`participation_visible?` moved to the model,
+same rule), and `GET /v1/boot/version`. Everything here is handled in
+**0.0.20**.
+
+| Release | Commit | Change | Effect on the connector |
+|---|---|---|---|
+| 3.16.0 | d1c14ad64 | **The group poll list includes polls inside discussions**: the index selects by `topic_id` of every visible topic of the group, no longer by `topicable` (which found only polls that started their own thread). | `list_polls` returns more rows on 3.16+ for the same call; documented. Join a poll to its discussion by `topic_id`. |
+| 3.16.0 | — | Locked threads refuse edits, outcomes, invitations and notifications until unlocked, thread admins included. GroupSerializer drops `enabled` and `subscription.active` (raw `subscription.state` / `expires_at` instead); tasks expose `done_at`. | `enabled` stays in the group allow-list for ≤ 3.15 servers (`pick` skips it). Writes to a locked thread answer 403 as before, for more actions. |
+| 3.17.0 | 55cea06d4 | **Spam rules on the User API**: after resolving the key's user, `SpamRules.authorize_email!(user.email, action: 'access')`; a matching rule answers 403 `{"error":"Forbidden"}` (`errors.403.title`). | New 403 kind `blocked` in `classifyForbidden`: the key is valid, an instance admin's rule blocks the address; rotating does not help. The health probe files it as `unreachable` / `unrecognised_403`. |
+| 3.18.0 | 63a0e6acc | Search highlights are HTML-escaped on the server and only the match is wrapped in `<b>`; exact search capped at 16 tokens / 256 chars (3.22.0). Subgroups are single-level. | `highlightToMarkdown` already maps `<b>` to `**` and decodes entities, so snippets read the same. |
+| 3.18.0 | — | Creating a poll in an existing thread no longer overwrites the author's reader record or promotes the author to thread admin. | None (a fix). |
+| 3.21.0 | 19a1e2caa | **Moderator role** between member and admin: `moderator` on membership rows; thread-admin capabilities across the group, member management only with `moderators_can_add_members`. **Member emails stay admin-only** (`UserEmailVisibility`: `adminable_group_ids`). Server API `PATCH …/memberships/{id}` permits `moderator`. | `list_memberships`, `list_groups` / `check_connection` (own membership), `list_instance_memberships` relay `moderator` when sent; `update_membership_roles` takes `moderator` (refused before any request when the version is unknown or < 3.21, where the param 400s); the forced `loomio.groups_changed` event carries `moderator_gained` / `moderator_lost`. `loomio.admin_scope` stays about admin rows (emails). |
+| 3.21.0 | 7544823f9, e86931067, 76cc33873 | **Event polls** (`poll_type: 'event'`, `event_starts_at`, `event_ends_at`, `event_all_day`, `event_location`, `event_cancelled_at`, RSVP options, `.ics`), `time_zone` on every poll, **quorum operators** (`quorum_operator`: `gte` at least, `gt` more than), poll options with `exclude_from_votes_cast` (Abstain not counted as a vote cast). Groups gain `calendar_enabled`, `tasks_enabled`, `moderators_can_add_members`, `active_polls_count`. | Read side: the event fields are relayed on event polls (dropped elsewhere), `time_zone` on event and meeting polls, `quorum_operator` with a quorum, `exclude_from_votes_cast: true` on the options it applies to, the four group fields on `get_group`. Creating an event poll is NOT wrapped (`create_poll` keeps its ten types). |
+| 3.22.0 | b83b1b764 | **`POST …/polls` saves a DRAFT unless `opening_at` or `open_now: true` is sent** (`PollService.build`: `opened_at` is set only when `opening_at` is present and ≤ now with a future `closing_at`; through 3.21 a future `closing_at` alone opened the poll). A draft opens later through an update that sets `opening_at` ≤ now, and only once it has a voter (`open_poll_if_ready`). `open_now` is a permitted poll param from 3.22.0 only. | **`create_poll` produced unopened drafts on 3.22.** Now: `closing_at` given and no `opening_at` → `open_now: true` on Loomio ≥ 3.22 (the version is resolved first; when it stays unknown nothing is sent and an unopened echo carries a warning). New optional `opening_at` on `create_poll` / `update_poll` (Loomio 3.14+; it became a permitted param in 3.13.2): now / past opens, future schedules; a scheduled create answers `scheduled_for` instead of the warning. |
+| 3.22.0 / 3.22.2 | d63e72e5d (3.22.2) | Anonymous polls can be weighted (3.22.0); from 3.22.2 weighted polls serialise `vote_weight_eligible` / `_cast` / `_uncast` (participation rule) and `vote_weight_none_of_the_above` (gated on `results_visible?`, which ignores `until_vote`). | Relayed; `vote_weight_none_of_the_above` joined `HIDDEN_RESULT_FIELDS`, so the connector hides it from a reader who has not voted exactly like the other tallies. |
+| 3.19.0 | f3b8ffac8 | User API `POST …/memberships`: `remove_absent` is cast with `ActiveModel::Type::Boolean` (was `.to_i == 1`). | The connector's integer `1` still means true; a JSON `true` no longer 500s. |
+| 3.22.1 / 3.22.2 | GHSA-9xrq-j8jr-58h6 and follow-up | v1 only: email-discovery oracles closed in reader / voter / membership / announcement search; `User.search` no longer matches emails. | None: the connector calls none of those v1 routes. |
 
 ## Verified live (2026-09-20 on Loomio 3.8.1; reads re-verified 2026-10-02 on 3.9.0; reads, writes and the Markdown guard on 3.13.1 on 2026-10-24/25; reads, writes and the Markdown guard on 3.15.0 on 2026-11-06)
 

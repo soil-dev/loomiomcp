@@ -245,7 +245,7 @@ Loomio still accept the connector's API key?
   "status": "ok",
   "connector_version": "0.0.18",
   "key_status": "valid",
-  "loomio_version": "3.15.0",
+  "loomio_version": "3.22.1",
   "checked_at": "2026-11-06T10:00:00.000Z"
 }
 ```
