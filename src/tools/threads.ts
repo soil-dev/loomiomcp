@@ -1623,9 +1623,7 @@ function isActivePoll(p: Pick<LoomioPoll, "opened_at" | "closed_at" | "discarded
 }
 
 type GuardVerdict =
-  | { kind: "allow"; checked: number }
-  | { kind: "refuse"; polls: LoomioPoll[] }
-  | { kind: "scan" };
+  { kind: "allow"; checked: number } | { kind: "refuse"; polls: LoomioPoll[] } | { kind: "scan" };
 
 /** The decision the guard can make from its one read (steps 1-4 of the guard note). */
 function guardVerdict(read: GuardRead): GuardVerdict {
