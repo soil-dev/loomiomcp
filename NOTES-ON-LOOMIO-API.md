@@ -1390,6 +1390,15 @@ same rule), and `GET /v1/boot/version`. Everything here is handled in
 | 3.19.0 | f3b8ffac8 | User API `POST …/memberships`: `remove_absent` is cast with `ActiveModel::Type::Boolean` (was `.to_i == 1`). | The connector's integer `1` still means true; a JSON `true` no longer 500s. |
 | 3.22.1 / 3.22.2 | GHSA-9xrq-j8jr-58h6 and follow-up | v1 only: email-discovery oracles closed in reader / voter / membership / announcement search; `User.search` no longer matches emails. | None: the connector calls none of those v1 routes. |
 
+**Loomio 3.23.0** (2026-12-28; compared by git tree with v3.22.2 on
+2027-01-02): routes, `user0` / `server0` controllers, permitted params
+and the poll, thread and Markdown services are identical. The one
+serializer change is `AuthorSerializer`: the placeholder name of an
+invited account no longer contains its email domain. No connector
+change; `TESTED_LOOMIO_VERSION` is 3.23.0 since 0.0.21. Live on 3.23.0:
+the read tools only; writes and the Markdown guard were last run live on
+3.22.1.
+
 ## Verified live (2026-09-20 on Loomio 3.8.1; reads re-verified 2026-10-02 on 3.9.0; reads, writes and the Markdown guard on 3.13.1 on 2026-10-24/25; reads, writes and the Markdown guard on 3.15.0 on 2026-11-06; reads, writes, poll opening and the Markdown guard on 3.22.1 on 2026-12-27)
 
 **2026-12-27, Loomio 3.22.1 (tag v3.22.1), connector 0.0.20, sandbox

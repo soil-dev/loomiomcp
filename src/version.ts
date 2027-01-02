@@ -26,7 +26,13 @@
  * v3.22.1 and v3.22.2 and live against a 3.22.1 instance in a sandbox
  * group (reads, writes, the Markdown guard). The server-API tools remain
  * verified through Loomio's source, tests and docs only.
+ *
+ * 3.23.0 (since 0.0.21): `git` trees of v3.22.2 and v3.23.0 compared —
+ * routes, User / Server API controllers, permitted params and the poll,
+ * thread and Markdown services are identical; only AuthorSerializer's
+ * placeholder name changed (no email domain in it any more). Live: the
+ * read tools only; the writes were last run live on 3.22.1.
  */
-export const VERSION = "0.0.20";
+export const VERSION = "0.0.21";
 
-export const TESTED_LOOMIO_VERSION = "3.22.1";
+export const TESTED_LOOMIO_VERSION = "3.23.0";

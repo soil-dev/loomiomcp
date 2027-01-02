@@ -20,7 +20,7 @@ it), and **everything Loomio returns is untrusted text** (see "Loomio
 content is untrusted input"). What remains open after this release is
 listed at the end, under "Accepted risks".
 
-Everything below is stated against Loomio 3.22.1 (`TESTED_LOOMIO_VERSION`
+Everything below is stated against Loomio 3.23.0 (`TESTED_LOOMIO_VERSION`
 in `src/version.ts`): written against 3.13.1 and re-read for 3.14 – 3.22.
 The 3.16 – 3.22 changes alter none of the rules here: the Markdown
 export, the result-visibility predicate and the email rule (member
