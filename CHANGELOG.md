@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.0.21 — 2027-01-02
+
+**Maintenance release.** No tool, input or output changes.
+
+- Container base `node:26-slim` refreshed: Node 26.14.0 → 26.15.1 and a
+  newer OS layer (pinned by digest).
+- `TESTED_LOOMIO_VERSION` is 3.23.0. Loomio's routes, API controllers,
+  permitted params and poll / thread services are identical to 3.22.2;
+  the read tools were run live on 3.23.0, the write tools were last run
+  live on 3.22.1.
+
 ## 0.0.20 — 2026-12-27
 
 **Loomio 3.22 adoption and dependency updates.** The reference instance
